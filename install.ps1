@@ -1,5 +1,6 @@
 # abuchat: find the live chat server and start the terminal client.
 $ErrorActionPreference = "Continue"
+$clientSha256 = "b157b5fd0db9c734d401b0829e50a541a948217917dc84612fa29ae8967f2812"
 $ptrs = @("https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1", "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1")
 $payload = ""
 foreach ($p in $ptrs) {
@@ -17,6 +18,13 @@ foreach ($e in ($payload -split ",")) {
 if (-not $base) { Write-Host "chat: the server is not reachable right now, try again in a minute"; return }
 $tmp = Join-Path $env:TEMP "abuchat_client.py"
 try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 25 "$base/c.py" -OutFile $tmp } catch { Write-Host "chat: could not download the client"; return }
+$got = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash.ToLower()
+if ($got -ne $clientSha256) {
+  Remove-Item -Force $tmp -ErrorAction SilentlyContinue
+  Write-Host "chat: the client this server offered does not match its published checksum."
+  Write-Host "chat: refusing to run it. nothing was sent. try again later."
+  return
+}
 $py = $null
 if (Get-Command python -ErrorAction SilentlyContinue) { $py = "python" }
 elseif (Get-Command py -ErrorAction SilentlyContinue) { $py = "py" }
