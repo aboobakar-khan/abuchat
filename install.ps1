@@ -1,34 +1,103 @@
 # abuchat: find the live chat server and start the terminal client.
+# Works on Windows PowerShell 5.1 (the one that ships with Windows) and on 7+.
 $ErrorActionPreference = "Continue"
-$clientSha256 = "f9012ae64040bc677889e7c6b99486588845524f0d3f97cd772a9f8005e540f9"
-$ptrs = @("https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1", "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1")
-$payload = ""
-foreach ($p in $ptrs) {
+try {
+  [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
+} catch { }
+
+$clientSha256 = "eac36a87f49923c4b6b5091786fb100f32448ba85eb7c58b813fc4492a853304"
+# Last resort if every pointer is unreachable. May be stale; the pointers are refreshed.
+$baked = "https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
+$stamp = [DateTime]::UtcNow.Ticks
+$sources = @(
+  @{ name = "github"; url = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"; kind = "plain" },
+  @{ name = "ntfy.sh"; url = "https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"; kind = "ntfy" },
+  @{ name = "ntfy.envs.net"; url = "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"; kind = "ntfy" }
+)
+
+function Get-Text($uri, $seconds) {
   try {
-    $body = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 12 $p).Content
+    $r = Invoke-WebRequest -UseBasicParsing -TimeoutSec $seconds -Uri $uri
+    return $r.Content
+  } catch {
+    Write-Host ("  {0} failed: {1}" -f $uri, $_.Exception.Message)
+    return $null
+  }
+}
+
+$endpoints = @()
+foreach ($s in $sources) {
+  Write-Host ("looking up {0} ..." -f $s.name)
+  $body = Get-Text $s.url 8
+  if (-not $body) { continue }
+  if ($s.kind -eq "plain") {
+    foreach ($line in ($body -split "`n")) {
+      $l = $line.Trim()
+      if ($l.StartsWith("http")) { $endpoints += $l }
+    }
+    if ($endpoints.Count -eq 0) { Write-Host ("  {0} replied but listed no server" -f $s.name) }
+  } else {
     $m = [regex]::Matches($body, '"message":"([^"]*)"')
-    if ($m.Count -gt 0) { $payload = $m[$m.Count - 1].Groups[1].Value; break }
-  } catch { }
+    if ($m.Count -gt 0) {
+      $payload = $m[$m.Count - 1].Groups[1].Value
+      foreach ($e in ($payload -split ",")) {
+        $t = $e.Trim()
+        if ($t.StartsWith("http")) { $endpoints += $t }
+      }
+    } else {
+      Write-Host ("  {0} replied but had no entry in it" -f $s.name)
+    }
+  }
+  if ($endpoints.Count -gt 0) { break }
 }
-if (-not $payload) { Write-Host "chat: could not reach the directory of servers, try again in a minute"; return }
+
+if ($endpoints.Count -eq 0) {
+  Write-Host "every pointer is unreachable, trying the built-in server address"
+  foreach ($e in ($baked -split ",")) {
+    $t = $e.Trim()
+    if ($t.StartsWith("http")) { $endpoints += $t }
+  }
+}
+
 $base = ""
-foreach ($e in ($payload -split ",")) {
-  try { $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 6 ("$e/health"); $base = $e; break } catch { }
+foreach ($e in $endpoints) {
+  Write-Host ("checking {0} ..." -f $e)
+  try {
+    $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri ("{0}/health" -f $e)
+    $base = $e
+    break
+  } catch {
+    Write-Host ("  no answer: {0}" -f $_.Exception.Message)
+  }
 }
-if (-not $base) { Write-Host "chat: the server is not reachable right now, try again in a minute"; return }
+if (-not $base) {
+  Write-Host "chat: no server answered. try again in a minute; if it keeps failing, tell abu."
+  return
+}
+
 $tmp = Join-Path $env:TEMP "abuchat_client.py"
-try { Invoke-WebRequest -UseBasicParsing -TimeoutSec 25 "$base/c.py" -OutFile $tmp } catch { Write-Host "chat: could not download the client"; return }
+try {
+  Invoke-WebRequest -UseBasicParsing -TimeoutSec 25 -Uri ("{0}/c.py" -f $base) -OutFile $tmp
+} catch {
+  Write-Host ("chat: could not download the client: {0}" -f $_.Exception.Message)
+  return
+}
 $got = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash.ToLower()
 if ($got -ne $clientSha256) {
   Remove-Item -Force $tmp -ErrorAction SilentlyContinue
   Write-Host "chat: the client this server offered does not match its published checksum."
-  Write-Host "chat: refusing to run it. nothing was sent. try again later."
+  Write-Host "chat: refusing to run it. nothing was sent."
   return
 }
+
 $py = $null
 if (Get-Command python -ErrorAction SilentlyContinue) { $py = "python" }
 elseif (Get-Command py -ErrorAction SilentlyContinue) { $py = "py" }
-if (-not $py) { Write-Host "chat needs python installed. install it, then run this again."; return }
+elseif (Get-Command python3 -ErrorAction SilentlyContinue) { $py = "python3" }
+if (-not $py) {
+  Write-Host "chat needs Python. install it from python.org (tick 'Add python to PATH'), then run this again."
+  return
+}
 & $py $tmp
 
 # Offer the "abu" shortcut once, never silently.
