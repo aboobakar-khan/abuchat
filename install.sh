@@ -2,50 +2,64 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
-CLIENT_SHA256="1c292c297bec8e81f16da917a6a1cb746be0835a0f5e39de5457d6584fab5e20"
+CLIENT_SHA256="b933b12bedd1353e2360f55f8a369cdcf36d7a5e4e731ee555da07f590ec2332"
 SHASRC="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256"
-# Last resort if every pointer is unreachable. May be stale; the pointers are refreshed.
-BAKED="https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
 GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
 P2="https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
-
-payload=""
+# Last resort if every pointer is unreachable. May be stale; the pointers refresh it.
+BAKED="https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
 stamp=$(date +%s 2>/dev/null || echo 1)
 
-# 1) the plain list on GitHub (fresh copy every time)
-body=$(curl -fsS -m 8 "$GITHUB?t=$stamp" 2>/dev/null) || {
-  echo "chat: github lookup failed, trying the next pointer" >&2
-  body=""
-}
-if [ -n "$body" ]; then
-  payload=$(printf '%s' "$body" | tr '\n' ',' | sed 's/,,*/,/g; s/,$//')
-fi
-
-# 2) the two independent ntfy hosts
-if [ -z "$payload" ]; then
+get_payload() {
+  body=$(curl -fsS -m 8 "$GITHUB?t=$stamp" 2>/dev/null) || body=""
+  if [ -n "$body" ]; then
+    printf '%s' "$body" | tr '\n' ',' | sed 's/,,*/,/g; s/,$//'
+    return 0
+  fi
+  echo "chat: github list failed" >&2
   for p in "$P1" "$P2"; do
     body=$(curl -fsS -m 8 "$p" 2>/dev/null) || {
-      echo "chat: $p failed, trying the next pointer" >&2
+      echo "chat: $p failed" >&2
       continue
     }
     line=$(printf '%s' "$body" | grep -o '"message":"[^"]*"' | tail -1 | sed 's/^"message":"//; s/"$//')
-    if [ -n "$line" ]; then payload="$line"; break; fi
+    if [ -n "$line" ]; then
+      printf '%s' "$line"
+      return 0
+    fi
     echo "chat: $p replied but had no entry in it" >&2
   done
-fi
-
-# 3) the address built into this script
-if [ -z "$payload" ]; then
-  echo "chat: every pointer is unreachable, trying the built-in server address" >&2
-  payload="$BAKED"
-fi
+  return 1
+}
 
 base=""
-for e in $(printf '%s' "$payload" | tr ',' ' '); do
-  if curl -fsS -m 8 "$e/health" >/dev/null 2>&1; then base="$e"; break; fi
-  echo "chat: $e did not answer" >&2
+attempt=1
+while [ "$attempt" -le 3 ]; do
+  payload=$(get_payload) || payload=""
+  if [ -n "$payload" ]; then
+    for e in $(printf '%s' "$payload" | tr ',' ' '); do
+      if curl -fsS -m 8 "$e/health" >/dev/null 2>&1; then
+        base="$e"
+        break
+      fi
+      echo "chat: $e did not answer" >&2
+    done
+  fi
+  if [ -n "$base" ]; then break; fi
+  if [ "$attempt" -lt 3 ]; then
+    echo "chat: attempt $attempt failed, retrying in 2s" >&2
+    sleep 2
+  fi
+  attempt=$((attempt + 1))
 done
+
+if [ -z "$base" ]; then
+  echo "chat: every pointer failed, trying the built-in address" >&2
+  for e in $(printf '%s' "$BAKED" | tr ',' ' '); do
+    if curl -fsS -m 8 "$e/health" >/dev/null 2>&1; then base="$e"; break; fi
+  done
+fi
 if [ -z "$base" ]; then
   echo "chat: no server answered. try again in a minute; if it keeps failing, tell abu."
   exit 1
@@ -72,16 +86,17 @@ done
 if [ -n "$got" ] && [ "$ok" -eq 0 ]; then
   rm -f "$tmp"
   echo "chat: the client this server offered does not match its published checksum."
-  echo "chat: refusing to run it. nothing was sent. try again later."
+  echo "chat: refusing to run it. nothing was sent. try again in a few minutes."
   exit 1
 fi
+
 if command -v python3 >/dev/null 2>&1; then py=python3
 elif command -v python >/dev/null 2>&1; then py=python
 else
   echo "chat needs python3 installed. install it, then run this again."
   exit 1
 fi
-if [ -r /dev/tty ]; then "$py" "$tmp" < /dev/tty; else "$py" "$tmp"; fi
+if [ -r /dev/tty ]; then ABUCHAT_BASE="$base" "$py" "$tmp" < /dev/tty; else ABUCHAT_BASE="$base" "$py" "$tmp"; fi
 rc=$?
 
 # Offer the "abu" shortcut once, only in a real terminal, never silently.
