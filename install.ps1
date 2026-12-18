@@ -5,7 +5,7 @@ try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$clientSha256 = "b933b12bedd1353e2360f55f8a369cdcf36d7a5e4e731ee555da07f590ec2332"
+$clientSha256 = "4c7988a7b49d7723c1b5e94615ee39eeb0207367fb4d4114fcf9b595c31a4595"
 $stamp = [DateTime]::UtcNow.Ticks
 $shaSource = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256?t=$stamp"
 $ghList = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"
@@ -140,7 +140,7 @@ if (-not (Test-Path $marker) -and -not (Get-Command abu -ErrorAction SilentlyCon
     }
     $cmd = Join-Path $dir "abu.cmd"
     Set-Content -Path $cmd -Value "@echo off" -Encoding ASCII
-    Add-Content -Path $cmd -Value 'powershell -NoProfile -Command "irm https://is.gd/abuchatw | iex"' -Encoding ASCII
+    Add-Content -Path $cmd -Value 'powershell -NoProfile -Command "irm https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/install.ps1 | iex"' -Encoding ASCII
     Write-Host "installed $cmd - open a new terminal and type: abu"
   } else {
     Write-Host "ok, no shortcut."
