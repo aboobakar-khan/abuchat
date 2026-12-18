@@ -1,0 +1,2 @@
+# abuchat
+terminal chat installer
