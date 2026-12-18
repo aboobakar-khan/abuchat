@@ -2,7 +2,7 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
-CLIENT_SHA256="eac36a87f49923c4b6b5091786fb100f32448ba85eb7c58b813fc4492a853304"
+CLIENT_SHA256="8cf35d6ca2dd7c5460513c6463c80f39b91285c66b83f7fa6e3114e71920b1c4"
 # Last resort if every pointer is unreachable. May be stale; the pointers are refreshed.
 BAKED="https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
 GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
