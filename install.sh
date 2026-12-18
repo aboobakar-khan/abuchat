@@ -2,6 +2,7 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
+CLIENT_SHA256="b157b5fd0db9c734d401b0829e50a541a948217917dc84612fa29ae8967f2812"
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
 P2="https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
 payload=""
@@ -25,6 +26,19 @@ fi
 tmp="${TMPDIR:-/tmp}/abuchat_client.py"
 if ! curl -fsS -m 25 "$base/c.py" -o "$tmp"; then
   echo "chat: could not download the client"
+  exit 1
+fi
+if command -v sha256sum >/dev/null 2>&1; then
+  got=$(sha256sum "$tmp" | cut -d' ' -f1)
+elif command -v shasum >/dev/null 2>&1; then
+  got=$(shasum -a 256 "$tmp" | cut -d' ' -f1)
+else
+  got=""
+fi
+if [ -n "$got" ] && [ "$got" != "$CLIENT_SHA256" ]; then
+  rm -f "$tmp"
+  echo "chat: the client this server offered does not match its published checksum."
+  echo "chat: refusing to run it. nothing was sent. try again later."
   exit 1
 fi
 if command -v python3 >/dev/null 2>&1; then py=python3
