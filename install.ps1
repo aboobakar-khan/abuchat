@@ -113,9 +113,22 @@ if (Get-Command python -ErrorAction SilentlyContinue) { $py = "python" }
 elseif (Get-Command py -ErrorAction SilentlyContinue) { $py = "py" }
 elseif (Get-Command python3 -ErrorAction SilentlyContinue) { $py = "python3" }
 if (-not $py) {
-  Write-Host "chat needs Python, and this machine does not have it yet. Run one of these, then run the chat command again:"
-  Write-Host "  winget install -e --id Python.Python.3.12"
-  Write-Host "  or install from https://www.python.org/downloads/ and tick 'Add python to PATH'"
+  # No Python here: use the PowerShell client instead of telling him to install anything.
+  Write-Host "no python on this machine, so using the PowerShell client (nothing to install)"
+  $hosts = @(
+    "https://cdn.jsdelivr.net/gh/aboobakar-khan/abuchat@main/chat.ps1",
+    "https://raw.githack.com/aboobakar-khan/abuchat/main/chat.ps1",
+    "https://cdn.statically.io/gh/aboobakar-khan/abuchat/main/chat.ps1",
+    "https://github.com/aboobakar-khan/abuchat/raw/main/chat.ps1",
+    "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/chat.ps1"
+  )
+  foreach ($h in $hosts) {
+    try {
+      $s = Invoke-RestMethod -Uri $h -UseBasicParsing -TimeoutSec 20
+      if ($s -and $s.Length -gt 500) { Invoke-Expression $s; return }
+    } catch { }
+  }
+  Write-Host "could not download the PowerShell client. check the internet or the proxy, then run the chat command again."
   return
 }
 $env:ABUCHAT_BASE = $base
