@@ -5,7 +5,7 @@ try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$clientSha256 = "19890b72d30b1b6b0e81b8b6015e82312d488b486d672b85fe2e91f87c55ff58"
+$clientSha256 = "fe2f92deeb16497ba96c89e898d640acbdda47594d14668cf36d4e98b0d3f6c5"
 $stamp = [DateTime]::UtcNow.Ticks
 $shaSource = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256?t=$stamp"
 $ghList = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"
