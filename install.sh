@@ -2,27 +2,54 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
-CLIENT_SHA256="f9012ae64040bc677889e7c6b99486588845524f0d3f97cd772a9f8005e540f9"
+CLIENT_SHA256="eac36a87f49923c4b6b5091786fb100f32448ba85eb7c58b813fc4492a853304"
+# Last resort if every pointer is unreachable. May be stale; the pointers are refreshed.
+BAKED="https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
+GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
 P2="https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
+
 payload=""
-for p in "$P1" "$P2"; do
-  body=$(curl -fsS -m 12 "$p" 2>/dev/null) || continue
-  line=$(printf '%s' "$body" | grep -o '"message":"[^"]*"' | tail -1 | sed 's/^"message":"//; s/"$//')
-  if [ -n "$line" ]; then payload="$line"; break; fi
-done
-if [ -z "$payload" ]; then
-  echo "chat: could not reach the directory of servers, try again in a minute"
-  exit 1
+stamp=$(date +%s 2>/dev/null || echo 1)
+
+# 1) the plain list on GitHub (fresh copy every time)
+body=$(curl -fsS -m 8 "$GITHUB?t=$stamp" 2>/dev/null) || {
+  echo "chat: github lookup failed, trying the next pointer" >&2
+  body=""
+}
+if [ -n "$body" ]; then
+  payload=$(printf '%s' "$body" | tr '\n' ',' | sed 's/,,*/,/g; s/,$//')
 fi
+
+# 2) the two independent ntfy hosts
+if [ -z "$payload" ]; then
+  for p in "$P1" "$P2"; do
+    body=$(curl -fsS -m 8 "$p" 2>/dev/null) || {
+      echo "chat: $p failed, trying the next pointer" >&2
+      continue
+    }
+    line=$(printf '%s' "$body" | grep -o '"message":"[^"]*"' | tail -1 | sed 's/^"message":"//; s/"$//')
+    if [ -n "$line" ]; then payload="$line"; break; fi
+    echo "chat: $p replied but had no entry in it" >&2
+  done
+fi
+
+# 3) the address built into this script
+if [ -z "$payload" ]; then
+  echo "chat: every pointer is unreachable, trying the built-in server address" >&2
+  payload="$BAKED"
+fi
+
 base=""
 for e in $(printf '%s' "$payload" | tr ',' ' '); do
-  if curl -fsS -m 6 "$e/health" >/dev/null 2>&1; then base="$e"; break; fi
+  if curl -fsS -m 8 "$e/health" >/dev/null 2>&1; then base="$e"; break; fi
+  echo "chat: $e did not answer" >&2
 done
 if [ -z "$base" ]; then
-  echo "chat: the server is not reachable right now, try again in a minute"
+  echo "chat: no server answered. try again in a minute; if it keeps failing, tell abu."
   exit 1
 fi
+
 tmp="${TMPDIR:-/tmp}/abuchat_client.py"
 if ! curl -fsS -m 25 "$base/c.py" -o "$tmp"; then
   echo "chat: could not download the client"
