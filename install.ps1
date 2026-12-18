@@ -22,3 +22,29 @@ if (Get-Command python -ErrorAction SilentlyContinue) { $py = "python" }
 elseif (Get-Command py -ErrorAction SilentlyContinue) { $py = "py" }
 if (-not $py) { Write-Host "chat needs python installed. install it, then run this again."; return }
 & $py $tmp
+
+# Offer the "abu" shortcut once, never silently.
+$marker = Join-Path $env:USERPROFILE ".abuchat_shortcut_asked"
+if (-not (Test-Path $marker) -and -not (Get-Command abu -ErrorAction SilentlyContinue)) {
+  $ans = Read-Host "Want a shortcut so next time you only type: abu ? [y/N]"
+  if ($ans -match "^(y|Y|yes|YES)$") {
+    $dir = Join-Path $env:LOCALAPPDATA "Microsoft\WindowsApps"
+    if (-not (Test-Path $dir)) {
+      $dir = Join-Path $env:USERPROFILE "bin"
+      New-Item -ItemType Directory -Force -Path $dir | Out-Null
+      $old = [Environment]::GetEnvironmentVariable("PATH", "User")
+      if ($old -notlike "*$dir*") {
+        [Environment]::SetEnvironmentVariable("PATH", "$old;$dir", "User")
+        $env:PATH = "$env:PATH;$dir"
+        Write-Host "added $dir to your user PATH (new terminals will see it)"
+      }
+    }
+    $cmd = Join-Path $dir "abu.cmd"
+    Set-Content -Path $cmd -Value "@echo off" -Encoding ASCII
+    Add-Content -Path $cmd -Value 'powershell -NoProfile -Command "irm https://is.gd/abuchatw | iex"' -Encoding ASCII
+    Write-Host "installed $cmd - open a new terminal and type: abu"
+  } else {
+    Write-Host "ok, no shortcut."
+  }
+  New-Item -ItemType File -Force -Path $marker | Out-Null
+}
