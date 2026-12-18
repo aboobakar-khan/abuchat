@@ -2,7 +2,7 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
-CLIENT_SHA256="b933b12bedd1353e2360f55f8a369cdcf36d7a5e4e731ee555da07f590ec2332"
+CLIENT_SHA256="4c7988a7b49d7723c1b5e94615ee39eeb0207367fb4d4114fcf9b595c31a4595"
 SHASRC="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256"
 GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
@@ -108,7 +108,7 @@ if [ -r /dev/tty ] && [ -w /dev/tty ] && [ ! -f "$marker" ] && ! command -v abu 
   case "$ans" in
     y|Y|yes|YES)
       mkdir -p "$HOME/.local/bin" 2>/dev/null
-      if printf '#!/bin/sh\ncurl -sL is.gd/abuchat | sh\n' > "$HOME/.local/bin/abu" 2>/dev/null; then
+      if printf '#!/bin/sh\ncurl -sL https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/install.sh | sh\n' > "$HOME/.local/bin/abu" 2>/dev/null; then
         chmod +x "$HOME/.local/bin/abu" 2>/dev/null
         echo "installed $HOME/.local/bin/abu" > /dev/tty
         case ":$PATH:" in
