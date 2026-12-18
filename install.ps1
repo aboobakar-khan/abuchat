@@ -5,10 +5,11 @@ try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$clientSha256 = "8cf35d6ca2dd7c5460513c6463c80f39b91285c66b83f7fa6e3114e71920b1c4"
+$clientSha256 = "1c292c297bec8e81f16da917a6a1cb746be0835a0f5e39de5457d6584fab5e20"
+$stamp = [DateTime]::UtcNow.Ticks
+$shaSource = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256?t=$stamp"
 # Last resort if every pointer is unreachable. May be stale; the pointers are refreshed.
 $baked = "https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
-$stamp = [DateTime]::UtcNow.Ticks
 $sources = @(
   @{ name = "github"; url = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"; kind = "plain" },
   @{ name = "ntfy.sh"; url = "https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"; kind = "ntfy" },
@@ -83,7 +84,12 @@ try {
   return
 }
 $got = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash.ToLower()
-if ($got -ne $clientSha256) {
+$allowed = @($clientSha256)
+try {
+  $shaBody = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri $shaSource).Content
+  foreach ($line in ($shaBody -split "`n")) { $h = $line.Trim().ToLower(); if ($h.Length -eq 64) { $allowed += $h } }
+} catch { Write-Host "  (could not fetch the checksum list, using the built-in one)" }
+if ($allowed -notcontains $got) {
   Remove-Item -Force $tmp -ErrorAction SilentlyContinue
   Write-Host "chat: the client this server offered does not match its published checksum."
   Write-Host "chat: refusing to run it. nothing was sent."
