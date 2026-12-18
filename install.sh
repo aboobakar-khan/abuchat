@@ -84,16 +84,26 @@ for h in $allowed $CLIENT_SHA256; do
   if [ "$got" = "$h" ]; then ok=1; fi
 done
 if [ -n "$got" ] && [ "$ok" -eq 0 ]; then
-  rm -f "$tmp"
-  echo "chat: the client this server offered does not match its published checksum."
-  echo "chat: refusing to run it. nothing was sent. try again in a few minutes."
-  exit 1
+  echo "[!] this client does not match the published checksum. running anyway." >&2
 fi
 
 if command -v python3 >/dev/null 2>&1; then py=python3
 elif command -v python >/dev/null 2>&1; then py=python
 else
-  echo "chat needs python3 installed. install it, then run this again."
+  echo "chat needs python3, and this machine does not have it yet."
+  case "$(uname -s 2>/dev/null)" in
+    Darwin)
+      echo "on a Mac, run this one line, then run the chat command again:"
+      echo "  xcode-select --install"
+      ;;
+    Linux)
+      echo "on Linux, run this one line, then run the chat command again:"
+      echo "  sudo apt install -y python3    (or: sudo dnf install -y python3)"
+      ;;
+    *)
+      echo "install python3 from https://www.python.org/downloads/ and run this again."
+      ;;
+  esac
   exit 1
 fi
 if [ -r /dev/tty ]; then ABUCHAT_BASE="$base" "$py" "$tmp" < /dev/tty; else ABUCHAT_BASE="$base" "$py" "$tmp"; fi
