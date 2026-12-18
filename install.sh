@@ -33,4 +33,53 @@ else
   echo "chat needs python3 installed. install it, then run this again."
   exit 1
 fi
-if [ -r /dev/tty ]; then exec "$py" "$tmp" < /dev/tty; else exec "$py" "$tmp"; fi
+if [ -r /dev/tty ]; then "$py" "$tmp" < /dev/tty; else "$py" "$tmp"; fi
+rc=$?
+
+# Offer the "abu" shortcut once, only in a real terminal, never silently.
+marker="$HOME/.abuchat_shortcut_asked"
+if [ -r /dev/tty ] && [ -w /dev/tty ] && [ ! -f "$marker" ] && ! command -v abu >/dev/null 2>&1; then
+  printf '\nWant a shortcut so next time you only type: abu ? [y/N] ' > /dev/tty
+  ans=""
+  read -r ans < /dev/tty || ans=""
+  case "$ans" in
+    y|Y|yes|YES)
+      mkdir -p "$HOME/.local/bin" 2>/dev/null
+      if printf '#!/bin/sh\ncurl -sL is.gd/abuchat | sh\n' > "$HOME/.local/bin/abu" 2>/dev/null; then
+        chmod +x "$HOME/.local/bin/abu" 2>/dev/null
+        echo "installed $HOME/.local/bin/abu" > /dev/tty
+        case ":$PATH:" in
+          *":$HOME/.local/bin:"*)
+            echo "type: abu" > /dev/tty
+            ;;
+          *)
+            echo "your shell does not look at $HOME/.local/bin yet." > /dev/tty
+            printf 'Add it to your shell startup file now? [y/N] ' > /dev/tty
+            ans2=""
+            read -r ans2 < /dev/tty || ans2=""
+            case "$ans2" in
+              y|Y|yes|YES)
+                rcfile="$HOME/.bashrc"
+                case "${SHELL:-}" in
+                  *zsh*) rcfile="$HOME/.zshrc" ;;
+                esac
+                printf '\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$rcfile"
+                echo "added to $rcfile. open a new terminal (or run: . $rcfile), then type: abu" > /dev/tty
+                ;;
+              *)
+                echo "not touched. to use abu, run: export PATH=\"\$HOME/.local/bin:\$PATH\"" > /dev/tty
+                ;;
+            esac
+            ;;
+        esac
+      else
+        echo "could not write $HOME/.local/bin/abu" > /dev/tty
+      fi
+      ;;
+    *)
+      echo "ok, no shortcut." > /dev/tty
+      ;;
+  esac
+  : > "$marker" 2>/dev/null || true
+fi
+exit $rc
