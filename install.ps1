@@ -5,15 +5,15 @@ try {
   [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 } catch { }
 
-$clientSha256 = "1c292c297bec8e81f16da917a6a1cb746be0835a0f5e39de5457d6584fab5e20"
+$clientSha256 = "b933b12bedd1353e2360f55f8a369cdcf36d7a5e4e731ee555da07f590ec2332"
 $stamp = [DateTime]::UtcNow.Ticks
 $shaSource = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256?t=$stamp"
-# Last resort if every pointer is unreachable. May be stale; the pointers are refreshed.
+$ghList = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"
+# Last resort if every pointer is unreachable. May be stale; the pointers refresh it.
 $baked = "https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
-$sources = @(
-  @{ name = "github"; url = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"; kind = "plain" },
-  @{ name = "ntfy.sh"; url = "https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"; kind = "ntfy" },
-  @{ name = "ntfy.envs.net"; url = "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"; kind = "ntfy" }
+$ntfy = @(
+  "https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1",
+  "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
 )
 
 function Get-Text($uri, $seconds) {
@@ -26,49 +26,60 @@ function Get-Text($uri, $seconds) {
   }
 }
 
-$endpoints = @()
-foreach ($s in $sources) {
-  Write-Host ("looking up {0} ..." -f $s.name)
-  $body = Get-Text $s.url 8
-  if (-not $body) { continue }
-  if ($s.kind -eq "plain") {
+function Get-Payload {
+  $body = Get-Text $ghList 8
+  if ($body) {
+    $list = @()
     foreach ($line in ($body -split "`n")) {
       $l = $line.Trim()
-      if ($l.StartsWith("http")) { $endpoints += $l }
+      if ($l.StartsWith("http")) { $list += $l }
     }
-    if ($endpoints.Count -eq 0) { Write-Host ("  {0} replied but listed no server" -f $s.name) }
-  } else {
-    $m = [regex]::Matches($body, '"message":"([^"]*)"')
-    if ($m.Count -gt 0) {
-      $payload = $m[$m.Count - 1].Groups[1].Value
-      foreach ($e in ($payload -split ",")) {
-        $t = $e.Trim()
-        if ($t.StartsWith("http")) { $endpoints += $t }
-      }
-    } else {
-      Write-Host ("  {0} replied but had no entry in it" -f $s.name)
-    }
+    if ($list.Count -gt 0) { return ($list -join ",") }
+    Write-Host "  github list had no server in it"
   }
-  if ($endpoints.Count -gt 0) { break }
-}
-
-if ($endpoints.Count -eq 0) {
-  Write-Host "every pointer is unreachable, trying the built-in server address"
-  foreach ($e in ($baked -split ",")) {
-    $t = $e.Trim()
-    if ($t.StartsWith("http")) { $endpoints += $t }
+  foreach ($u in $ntfy) {
+    $b = Get-Text $u 8
+    if (-not $b) { continue }
+    $m = [regex]::Matches($b, '"message":"([^"]*)"')
+    if ($m.Count -gt 0) { return $m[$m.Count - 1].Groups[1].Value }
+    Write-Host ("  {0} replied but had no entry in it" -f $u)
   }
+  return ""
 }
 
 $base = ""
-foreach ($e in $endpoints) {
-  Write-Host ("checking {0} ..." -f $e)
-  try {
-    $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri ("{0}/health" -f $e)
-    $base = $e
-    break
-  } catch {
-    Write-Host ("  no answer: {0}" -f $_.Exception.Message)
+$attempt = 1
+while ($attempt -le 3 -and -not $base) {
+  $payload = Get-Payload
+  if ($payload) {
+    foreach ($e in ($payload -split ",")) {
+      $t = $e.Trim()
+      if (-not $t.StartsWith("http")) { continue }
+      try {
+        $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri ("{0}/health" -f $t)
+        $base = $t
+        break
+      } catch {
+        Write-Host ("  {0} did not answer: {1}" -f $t, $_.Exception.Message)
+      }
+    }
+  }
+  if (-not $base -and $attempt -lt 3) {
+    Write-Host ("attempt {0} failed, retrying in 2s" -f $attempt)
+    Start-Sleep -Seconds 2
+  }
+  $attempt = $attempt + 1
+}
+if (-not $base) {
+  Write-Host "every pointer failed, trying the built-in server address"
+  foreach ($e in ($baked -split ",")) {
+    $t = $e.Trim()
+    if (-not $t.StartsWith("http")) { continue }
+    try {
+      $null = Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri ("{0}/health" -f $t)
+      $base = $t
+      break
+    } catch { }
   }
 }
 if (-not $base) {
@@ -83,16 +94,20 @@ try {
   Write-Host ("chat: could not download the client: {0}" -f $_.Exception.Message)
   return
 }
+
 $got = (Get-FileHash -Algorithm SHA256 -Path $tmp).Hash.ToLower()
 $allowed = @($clientSha256)
-try {
-  $shaBody = (Invoke-WebRequest -UseBasicParsing -TimeoutSec 8 -Uri $shaSource).Content
-  foreach ($line in ($shaBody -split "`n")) { $h = $line.Trim().ToLower(); if ($h.Length -eq 64) { $allowed += $h } }
-} catch { Write-Host "  (could not fetch the checksum list, using the built-in one)" }
+$shaBody = Get-Text $shaSource 8
+if ($shaBody) {
+  foreach ($line in ($shaBody -split "`n")) {
+    $h = $line.Trim().ToLower()
+    if ($h.Length -eq 64) { $allowed += $h }
+  }
+}
 if ($allowed -notcontains $got) {
   Remove-Item -Force $tmp -ErrorAction SilentlyContinue
   Write-Host "chat: the client this server offered does not match its published checksum."
-  Write-Host "chat: refusing to run it. nothing was sent."
+  Write-Host "chat: refusing to run it. nothing was sent. try again in a few minutes."
   return
 }
 
@@ -104,6 +119,7 @@ if (-not $py) {
   Write-Host "chat needs Python. install it from python.org (tick 'Add python to PATH'), then run this again."
   return
 }
+$env:ABUCHAT_BASE = $base
 & $py $tmp
 
 # Offer the "abu" shortcut once, never silently.
