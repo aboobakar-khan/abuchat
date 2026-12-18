@@ -2,7 +2,7 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
-CLIENT_SHA256="4c7988a7b49d7723c1b5e94615ee39eeb0207367fb4d4114fcf9b595c31a4595"
+CLIENT_SHA256="19890b72d30b1b6b0e81b8b6015e82312d488b486d672b85fe2e91f87c55ff58"
 SHASRC="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256"
 GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
