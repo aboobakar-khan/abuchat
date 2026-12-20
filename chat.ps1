@@ -11,7 +11,7 @@ $Hosts = @(
   'https://raw.githack.com/aboobakar-khan/abuchat/main/endpoint.txt',
   'https://cdn.statically.io/gh/aboobakar-khan/abuchat/main/endpoint.txt'
 )
-$Baked = 'https://chat.theabubakar.com'
+$Baked = 'https://pathology-office-hewlett-happy.trycloudflare.com'
 $Tmp = $env:TEMP
 if (-not $Tmp) { $Tmp = $env:USERPROFILE }
 if (-not $Tmp) { try { $Tmp = [IO.Path]::GetTempPath() } catch { } }
@@ -72,7 +72,15 @@ function Get-Style {
     $s = (Get-Content $StyleFile -Raw).Trim()
     if ($s -eq 'general' -or $s -eq 'lab') { return $s }
   }
-  return 'lab'
+  return 'general'
+}
+
+function Style-Chosen {
+  if (Test-Path $StyleFile) {
+    $s = (Get-Content $StyleFile -Raw).Trim()
+    return ($s -eq 'general' -or $s -eq 'lab')
+  }
+  return $false
 }
 
 function Set-Style([string]$Name) { try { Set-Content -Path $StyleFile -Value $Name -NoNewline -Encoding ASCII } catch { } }
@@ -117,6 +125,7 @@ function Send-Chat([string]$Question, $Ctx) {
     provider = (Get-Pinned)
     pin      = [bool](Get-Pinned)
     style    = (Get-Style)
+    style_explicit = (Style-Chosen)
   } | ConvertTo-Json -Depth 6 -Compress
 
   $req = [System.Net.HttpWebRequest]::Create($script:Base + '/api/chat')
