@@ -10,7 +10,7 @@ $stamp = [DateTime]::UtcNow.Ticks
 $shaSource = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256?t=$stamp"
 $ghList = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"
 # Last resort if every pointer is unreachable. May be stale; the pointers refresh it.
-$baked = "https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
+$baked = "https://chat.theabubakar.com,https://pathology-office-hewlett-happy.trycloudflare.com"
 $ntfy = @(
   "https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1",
   "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
