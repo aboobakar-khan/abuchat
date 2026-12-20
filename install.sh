@@ -8,7 +8,7 @@ GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.t
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
 P2="https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
 # Last resort if every pointer is unreachable. May be stale; the pointers refresh it.
-BAKED="https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
+BAKED="https://chat.theabubakar.com,https://pathology-office-hewlett-happy.trycloudflare.com"
 stamp=$(date +%s 2>/dev/null || echo 1)
 
 get_payload() {
