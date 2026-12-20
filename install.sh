@@ -2,17 +2,22 @@
 # abuchat: find the live chat server and start the terminal client.
 # Safe to paste from a pipe: it reopens the terminal for the chat itself.
 set -u
-CLIENT_SHA256="fe2f92deeb16497ba96c89e898d640acbdda47594d14668cf36d4e98b0d3f6c5"
-SHASRC="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256"
-GITHUB="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
+CLIENT_SHA256="f0dc8e1bf5f1bcbaca386f4256c6007660ae6d38fac4b2106819418e2606bdaf"
+SHASRC="https://chat.theabubakar.com/client.sha256"
+GITHUB="https://chat.theabubakar.com/endpoint.txt"
+GHFALLBACK="https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt"
 P1="https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1"
 P2="https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
 # Last resort if every pointer is unreachable. May be stale; the pointers refresh it.
+STABLE="https://chat.theabubakar.com"
 BAKED="https://chat.theabubakar.com,https://pathology-office-hewlett-happy.trycloudflare.com"
 stamp=$(date +%s 2>/dev/null || echo 1)
 
 get_payload() {
   body=$(curl -fsS -m 8 "$GITHUB?t=$stamp" 2>/dev/null) || body=""
+  if [ -z "$body" ]; then
+    body=$(curl -fsS -m 8 "$GHFALLBACK?t=$stamp" 2>/dev/null) || body=""
+  fi
   if [ -n "$body" ]; then
     printf '%s' "$body" | tr '\n' ',' | sed 's/,,*/,/g; s/,$//'
     return 0
@@ -38,7 +43,7 @@ attempt=1
 while [ "$attempt" -le 3 ]; do
   payload=$(get_payload) || payload=""
   if [ -n "$payload" ]; then
-    for e in $(printf '%s' "$payload" | tr ',' ' '); do
+    for e in $STABLE $(printf '%s' "$payload" | tr ',' ' '); do
       if curl -fsS -m 8 "$e/health" >/dev/null 2>&1; then
         base="$e"
         break
@@ -118,7 +123,7 @@ if [ -r /dev/tty ] && [ -w /dev/tty ] && [ ! -f "$marker" ] && ! command -v abu 
   case "$ans" in
     y|Y|yes|YES)
       mkdir -p "$HOME/.local/bin" 2>/dev/null
-      if printf '#!/bin/sh\ncurl -sL https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/install.sh | sh\n' > "$HOME/.local/bin/abu" 2>/dev/null; then
+      if printf '#!/bin/sh\ncurl -sL https://chat.theabubakar.com/i | sh\n' > "$HOME/.local/bin/abu" 2>/dev/null; then
         chmod +x "$HOME/.local/bin/abu" 2>/dev/null
         echo "installed $HOME/.local/bin/abu" > /dev/tty
         case ":$PATH:" in
