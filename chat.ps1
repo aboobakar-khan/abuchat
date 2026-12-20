@@ -11,7 +11,7 @@ $Hosts = @(
   'https://raw.githack.com/aboobakar-khan/abuchat/main/endpoint.txt',
   'https://cdn.statically.io/gh/aboobakar-khan/abuchat/main/endpoint.txt'
 )
-$Baked = 'https://pathology-office-hewlett-happy.trycloudflare.com'
+$Baked = 'https://chat.theabubakar.com'
 $Tmp = $env:TEMP
 if (-not $Tmp) { $Tmp = $env:USERPROFILE }
 if (-not $Tmp) { try { $Tmp = [IO.Path]::GetTempPath() } catch { } }
