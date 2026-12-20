@@ -7,10 +7,10 @@ try {
 
 $clientSha256 = "fe2f92deeb16497ba96c89e898d640acbdda47594d14668cf36d4e98b0d3f6c5"
 $stamp = [DateTime]::UtcNow.Ticks
-$shaSource = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/client.sha256?t=$stamp"
-$ghList = "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/endpoint.txt?t=$stamp"
+$shaSource = "https://chat.theabubakar.com/client.sha256?t=$stamp"
+$ghList = "https://chat.theabubakar.com/endpoint.txt?t=$stamp"
 # Last resort if every pointer is unreachable. May be stale; the pointers refresh it.
-$baked = "https://chat.theabubakar.com,https://pathology-office-hewlett-happy.trycloudflare.com"
+$baked = "https://pathology-office-hewlett-happy.trycloudflare.com,https://413c9f66bfdf703f-130-210-13-49.serveousercontent.com"
 $ntfy = @(
   "https://ntfy.sh/abuchat-7823b6dbb220/json?poll=1",
   "https://ntfy.envs.net/abuchat-7823b6dbb220/json?poll=1"
@@ -120,7 +120,7 @@ if (-not $py) {
     "https://raw.githack.com/aboobakar-khan/abuchat/main/chat.ps1",
     "https://cdn.statically.io/gh/aboobakar-khan/abuchat/main/chat.ps1",
     "https://github.com/aboobakar-khan/abuchat/raw/main/chat.ps1",
-    "https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/chat.ps1"
+    "https://chat.theabubakar.com/chat.ps1"
   )
   foreach ($h in $hosts) {
     try {
@@ -152,7 +152,7 @@ if (-not (Test-Path $marker) -and -not (Get-Command abu -ErrorAction SilentlyCon
     }
     $cmd = Join-Path $dir "abu.cmd"
     Set-Content -Path $cmd -Value "@echo off" -Encoding ASCII
-    Add-Content -Path $cmd -Value 'powershell -NoProfile -Command "irm https://raw.githubusercontent.com/aboobakar-khan/abuchat/main/install.ps1 | iex"' -Encoding ASCII
+    Add-Content -Path $cmd -Value 'powershell -NoProfile -Command "irm https://chat.theabubakar.com/w | iex"' -Encoding ASCII
     Write-Host "installed $cmd - open a new terminal and type: abu"
   } else {
     Write-Host "ok, no shortcut."
