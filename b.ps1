@@ -1,6 +1,7 @@
 # abu chat launcher: tries several download hosts and runs the first that answers.
 try { [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12 } catch { }
 $u = @(
+  'https://chat.theabubakar.com/chat.ps1',
   'https://cdn.jsdelivr.net/gh/aboobakar-khan/abuchat@main/chat.ps1',
   'https://raw.githack.com/aboobakar-khan/abuchat/main/chat.ps1',
   'https://cdn.statically.io/gh/aboobakar-khan/abuchat/main/chat.ps1',
